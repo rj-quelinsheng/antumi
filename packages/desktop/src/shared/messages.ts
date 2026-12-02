@@ -1,5 +1,15 @@
 // Application-owned text. Values and external content are passed separately.
 export const MESSAGES = {
+  "DiscussionActivity.pageActivity": {"zh": "本页成员最新动态", "en": "Latest member activity on this page"},
+  "DiscussionActivity.label": {"zh": "群聊协作进度", "en": "Group collaboration progress"},
+  "DiscussionActivity.startedAt": {"zh": "{time} 发言", "en": "Turn at {time}"},
+  "DiscussionActivity.member": {"zh": "成员 {letter}", "en": "Member {letter}"},
+  "DiscussionActivity.failed": {"zh": "本次发言未完成", "en": "This turn did not complete"},
+  "DiscussionActivity.card": {"zh": "{name} 的群聊进度", "en": "Group progress for {name}"},
+  "DiscussionActivity.group": {"zh": "群聊", "en": "Group chat"},
+  "DiscussionActivity.configuredModel": {"zh": "成员当前配置的 Agent 与模型", "en": "Currently configured agent and model"},
+  "DiscussionActivity.execution": {"zh": "查看执行过程", "en": "View execution"},
+
   "DiscussionView.earlierMessagesPage": { "zh": "查看更早的消息（每次 40 条）", "en": "Earlier messages (40 at a time)" },
   "DiscussionView.pagedSearch": { "zh": "搜索全部历史，结果分段显示；可继续查看更早或后面的结果。", "en": "Searching all history; results are paged. Browse earlier or newer results below." },
   "DiscussionView.retryHistory": { "zh": "历史读取失败，点击重试", "en": "History could not load. Retry" },

@@ -102,3 +102,15 @@ time.chat-delegation-caller-meta { white-space: normal; max-width: 100%; text-wr
 .agent-call-resume-warning { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--text-muted); font-size: 13px; }
 .agent-call-resume-warning svg { flex-shrink: 0; width: 14px; height: 14px; margin-top: 2px; color: var(--warning); }
 
+
+/* A group page uses the same fan-out, with only its latest record for each member. */
+.discussion-activity { margin: 16px 0; }
+.discussion-activity .chat-delegation-recipient { flex-wrap: wrap; gap: 8px; }
+.discussion-activity .chat-delegation-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
+.discussion-activity .chat-delegation-state { margin-left: auto; }
+.discussion-activity .chat-delegation-goal { -webkit-line-clamp: 1; }
+.discussion-activity .chat-delegation-preview { padding-top: 8px; margin-bottom: 4px; }
+.discussion-activity .chat-delegation-error { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.chat-delegation-group[data-motion-paused='true'] *,
+.chat-delegation-group[data-motion-paused='true'] *::before,
+.chat-delegation-group[data-motion-paused='true'] *::after { animation-play-state: paused !important; }

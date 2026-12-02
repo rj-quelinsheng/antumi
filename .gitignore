@@ -8,3 +8,4 @@ dist/
 .idea/
 work/
 packages/desktop/.discussion-benchmark/
+packages/desktop/.discussion-activity-benchmark/

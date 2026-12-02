@@ -10,6 +10,7 @@ import { setPreference, usePreferences } from '../preferences'
 import { ChatMarkdown } from './ChatMarkdown'
 import { sendsMessage } from './ChatComposer'
 import { DiscussionDot } from './DiscussionActions'
+import { DiscussionActivity } from './DiscussionActivity'
 import { DiscussionRequests, openMember } from './AgentRequests'
 import { AgentIcon, CloseIcon, EnterIcon, PlayIcon, StopIcon } from './icons'
 import { ProjectPicker, projectNames } from './ProjectPicker'
@@ -275,7 +276,7 @@ function FinalDraft({ post, discussion, member, topic }: { post: DiscussionPost;
   const version = post.version ?? 1
   const reviewers = discussion.members.filter((each) => each.id !== discussion.chairId).length
   return (
-    <article className="discussion-msg" data-kind="summary" data-state={post.state}>
+    <article className="discussion-msg" data-kind="summary" data-state={post.state} data-discussion-post={post.sequence}>
       <MemberFace member={member} letter={post.memberId ? memberLetter(discussion, post.memberId) : null} />
       <div className="discussion-msg-body">
         <PostHead post={post} member={member} chair={t('DiscussionView.author')} left={false} />
@@ -470,7 +471,10 @@ const HISTORY_LIMIT = 160
 const PagedDiscussionPosts = memo(function PagedDiscussionPosts({ discussion, posts, context }: { discussion: Discussion; posts: readonly DiscussionPost[]; context: readonly DiscussionPost[] }) {
   useLocale(state => state.locale)
   const all = useMemo(() => mergePosts(context, posts), [context, posts])
-  return discussion.format === 'review' ? <ReviewRounds discussion={discussion} posts={posts} context={all} /> : discussion.format === 'research' ? <ResearchRounds discussion={discussion} posts={posts} context={all} /> : <Rounds discussion={discussion} posts={posts} context={all} />
+  return <>
+    {discussion.format === 'review' ? <ReviewRounds discussion={discussion} posts={posts} context={all} /> : discussion.format === 'research' ? <ResearchRounds discussion={discussion} posts={posts} context={all} /> : <Rounds discussion={discussion} posts={posts} context={all} />}
+    <DiscussionActivity discussion={discussion} posts={posts} context={all} />
+  </>
 })
 
 const PagedDiscussionHistory = memo(function PagedDiscussionHistory({ discussion, list, query, follow }: { discussion: Discussion; list: RefObject<HTMLDivElement | null>; query: string; follow: (value: boolean) => void }) {
@@ -568,6 +572,7 @@ const DiscussionHistory = memo(function DiscussionHistory({ discussion, posts, l
     {!finding && start > 0 && <p className="discussion-system"><button className="link-button" type="button" onClick={earlier}>{t('DiscussionView.earlierMessages', { count: start })}</button></p>}
     {(finding || start === 0) && <UserPost text={discussion.topic} markdown />}
     {shown ? discussion.format === 'review' ? <ReviewRounds discussion={discussion} posts={shown} context={posts} /> : discussion.format === 'research' ? <ResearchRounds discussion={discussion} posts={shown} context={posts} /> : <Rounds discussion={discussion} posts={shown} context={posts} /> : <p className="muted">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
+    {shown && !finding && <DiscussionActivity discussion={discussion} posts={shown} context={posts ?? shown} />}
     {!finding && endingAt !== null && <p className="discussion-system">
       {end < (posts?.length ?? 0) && <button className="link-button" type="button" onClick={() => {
         follow(false)

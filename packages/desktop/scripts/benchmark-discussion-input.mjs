@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright-core'
 
 const desktop = fileURLToPath(new URL('..', import.meta.url))
-const output = path.join(desktop, '.discussion-benchmark')
+const output = path.join(desktop, process.argv.includes('--activity') ? '.discussion-activity-benchmark' : '.discussion-benchmark')
 await fs.mkdir(output, {recursive:true})
 const source = process.argv.slice(2).find((argument) => !argument.startsWith('--'))
 const fixture = source ? JSON.parse(await fs.readFile(source, 'utf8')) : sampleFixture()
@@ -24,12 +24,13 @@ function sampleFixture() {
     anonymous: false, state: 'done', step: null, round: 1, lastRound: 1, topicStart: 0,
     pinnedAt: null, archivedAt: null, createdAt: 0, updatedAt: 0
   }
+  const startedAt = Date.now() - 660_000
   const markdown = '## Findings\n\n' + '- Read the current state before starting work.\n'.repeat(15) + '\n```ts\nconst cache = new Map<string, number>()\n```'
   const posts = Array.from({ length: 658 }, (_, index) => ({
     id: randomUUID(), discussionId: id, sequence: index + 1, round: 1,
     memberId: members[index % members.length].id, kind: 'reply', text: `${index + 1}\n${markdown}`,
     mentions: [], topic: false, state: 'done', error: null, stage: null, version: null,
-    verdict: null, createdAt: index, updatedAt: index
+    verdict: null, createdAt: startedAt + index * 1000, updatedAt: startedAt + index * 1000
   }))
   return { discussion, posts }
 }
@@ -52,6 +53,7 @@ const server = createServer(async (request,response) => {
     const chunks = []
     for await (const chunk of request) chunks.push(chunk)
     const frame = JSON.parse(Buffer.concat(chunks).toString())
+    if (frame.method === 'conversations.get') { response.setHeader('content-type', 'application/json'); response.end(JSON.stringify({ jsonrpc: '2.0', id: frame.id, result: null })); return }
     if (frame.method !== 'discussions.postPage') throw new Error(`Unexpected full-history request: ${frame.method}`)
     const { before, after, query = '', limit = 40 } = frame.params
     const matches = fixture.posts.filter(p => p.text.toLowerCase().includes(query.toLowerCase()))
@@ -87,6 +89,54 @@ try {
   const sorted=after.latencies.toSorted((a,b)=>a-b)
   const result={fixturePosts:fixture.posts.length,before,after:{...after,latencies:undefined},markdownRendersWhileTyping:after.renders-before.renders,totalTypingMs:performance.now()-start,p95InputPaintMs:sorted[Math.floor(sorted.length*.95)]??null,maxInputPaintMs:sorted.at(-1)??null}
   await page.screenshot({path:path.join(output,'discussion.png')})
+  if (process.argv.includes('--activity')) {
+    const latest = [...new Map(fixture.posts.map(post => [post.memberId, post])).values()]
+    const pending = latest.map(post => ({ ...post, state: 'pending', text: '', error: null, updatedAt: Date.now() }))
+    const members = fixture.discussion.members.map((member, index) => ({ ...member, status: index === 0 ? 'working' : index === 1 ? 'awaiting' : 'idle' }))
+    await page.evaluate(({ members, pending }) => {
+      Reflect.get(globalThis, '__setGroupState')({ members, state: 'running' })
+      Reflect.get(globalThis, '__receiveGroupPosts')(pending)
+    }, { members, pending })
+    const graph = page.getByRole('region', { name: '群聊协作进度' })
+    await graph.scrollIntoViewIfNeeded()
+    for (const state of ['running', 'awaiting', 'queued']) {
+      await graph.locator(`[data-state="${state}"]`).waitFor()
+    }
+    await page.screenshot({path:path.join(output,'activity-running.png')})
+    const canvasBefore = await graph.locator('canvas').evaluate(canvas => canvas.toDataURL())
+    await page.waitForTimeout(250)
+    const canvasAfter = await graph.locator('canvas').evaluate(canvas => canvas.toDataURL())
+    if (canvasBefore === canvasAfter) throw new Error('Live branch particles did not animate')
+    const done = pending.map((post, index) => ({ ...post, state: index === 2 ? 'failed' : 'done', text: index === 2 ? '' : `Result from ${index}`, error: index === 2 ? 'turn-failed\nTest failure' : null, updatedAt: Date.now() + 1 }))
+    await page.evaluate(({posts, members}) => { Reflect.get(globalThis, '__receiveGroupPosts')(posts); Reflect.get(globalThis, '__setGroupState')({members: members.map(member => ({...member,status:'idle'})), state:'paused'}) }, {posts:done,members})
+    await graph.locator('[data-state="failed"]').waitFor()
+    if (await graph.locator('[data-state="running"]').count()) throw new Error('Completed turns still show work')
+    const animations = await graph.locator('.chat-delegation-orb').evaluate(orb => orb.getAnimations().length)
+    if (animations) throw new Error('Finished orb did not settle')
+    await graph.getByRole('button', { name: '详情', exact: true }).first().click()
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-discussion-post'))
+    if (!done.some(post => post.sequence === Number(focused))) throw new Error('Details did not focus the original message')
+    await graph.scrollIntoViewIfNeeded()
+    await page.screenshot({path:path.join(output,'activity-completed.png')})
+    await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'})
+    await page.evaluate(({members,pending}) => {
+      Reflect.get(globalThis,'__setGroupState')({members})
+      Reflect.get(globalThis,'__receiveGroupPosts')(pending.map(post => ({...post,updatedAt:Date.now()+100})))
+    }, {members,pending})
+    await graph.locator('[data-state="running"]').waitFor()
+    await graph.scrollIntoViewIfNeeded()
+    const reduced = await graph.locator('.chat-delegation-orb').evaluate(orb => orb.getAnimations().length)
+    if (reduced) throw new Error('Reduced motion still animates the orb')
+    await page.screenshot({path:path.join(output,'activity-dark-reduced.png')})
+    await page.setViewportSize({width:460,height:900})
+    await graph.scrollIntoViewIfNeeded()
+    if (await graph.locator('.chat-delegation-caller').isVisible()) throw new Error('Narrow graph did not switch to cards')
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    if (overflow) throw new Error('Narrow view overflows horizontally')
+    await page.screenshot({path:path.join(output,'activity-narrow.png')})
+    result.activity = { states: ['running','awaiting','queued','completed','failed'], particlesMove:true, completedOrbStatic:true, detailsFocusPost:true, reducedMotion:true, narrowCards:true, horizontalOverflow:false }
+  }
+
   if (process.argv.includes('--history')) {
     const seen = new Set()
     for (let step=0;step<Math.ceil(fixture.posts.length/40)+2;step++) {
@@ -95,8 +145,13 @@ try {
       if (sequences.length>160) throw new Error('History window grew past 160 posts')
       const earlier = page.getByRole('button', {name:/查看更早的消息/})
       if (await earlier.count()===0) break
-      await earlier.click()
-      await page.waitForFunction(() => !Reflect.get(globalThis, '__historyState')()?.loading)
+      // Scrolling the history button into view also loads a page. Drive that same path once,
+      // rather than racing a pointer click against the scroll handler replacing its target.
+      const firstSequence = sequences[0]
+      await page.locator('.discussion-list').evaluate(element => { element.scrollTop = 400 })
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await page.locator('.discussion-list').evaluate(element => { element.scrollTop = 0 })
+      await page.waitForFunction(sequence => Number(document.querySelector('[data-discussion-post]')?.getAttribute('data-discussion-post')) !== sequence && !Reflect.get(globalThis, '__historyState')()?.loading, firstSequence)
     }
     const missing=fixture.posts.filter(post=>!seen.has(post.sequence))
     if (missing.length) throw new Error(`${missing.length} history posts became unreachable`)
