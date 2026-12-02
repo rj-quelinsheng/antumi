@@ -40,7 +40,6 @@ import {
   FolderIcon,
   GaugeIcon,
   GlobeIcon,
-  MegaphoneIcon,
   ArrowUpIcon,
   PlugIcon,
   CloudIcon,
@@ -75,7 +74,6 @@ import { MobileSettings, useMobileSupported } from './MobileSettings'
 import { StorageSettings, useAttachmentSweepSupported } from './StorageSettings'
 import { BackendLocationSettings } from './BackendLocationSettings'
 import { useBackendLocationShown } from '../backend-location-state'
-import { SupportSettings } from './SupportSettings'
 import { ProjectConfigDialog, projectConfigSummary } from './ProjectConfigDialog'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { UpdateSettings } from './UpdateNotice'
@@ -722,15 +720,6 @@ const SECTIONS: readonly Section[] = localized(() => ([
     Body: ProjectSettings
   },
   {
-    id: 'support',
-    group: t('ChatFontPicker.other'),
-    title: t('SupportSettings.title'),
-    description: t('SupportSettings.description'),
-    keywords: [t('ProjectStar.title'), t('SupportSettings.share'), t('SupportSettings.copyShare'), t('SettingsPage.projectWebsite'), t('SupportSettings.feedback'), t('SupportSettings.community'), 'star', 'GitHub', 'share', 'feedback', 'support', 'community', 'issues'],
-    Icon: MegaphoneIcon,
-    Body: SupportSettings
-  },
-  {
     id: 'about',
     group: t('ChatFontPicker.other'),
     title: t('AppUpdate.updates'),
@@ -1007,8 +996,7 @@ export function SettingsPage() {
   const sections = useMemo(() => {
     // 更新 leads the final utility pages; 调试 sits last, after every section a user visits by choice.
     const update = SECTIONS.filter((section) => section.id === 'about')
-    const support = SECTIONS.filter((section) => section.id === 'support')
-    const own = SECTIONS.filter((section) => section.id !== 'about' && section.id !== 'support' && (section.id !== 'notifications' || canNotify() || canShowRequestPopup()))
+    const own = SECTIONS.filter((section) => section.id !== 'about' && (section.id !== 'notifications' || canNotify() || canShowRequestPopup()))
       .flatMap((section) => {
         if (section.id === 'keyboard-shortcuts') return closeBehavior ? [section, WINDOW_TRAY_SECTION] : [section]
         if (section.id === 'agents') return [
@@ -1017,7 +1005,7 @@ export function SettingsPage() {
         ]
         return [section]
       })
-    return [...own, ...(plugins ? [PLUGINS_SECTION] : []), ...sourceSections(sources ?? []), ...(knowledge ? [KNOWLEDGE_SECTION] : []), ...(browser ? [BROWSER_SECTION] : []), ...(phones ? [MOBILE_SECTION] : []), ...(skills ? [SKILLS_SECTION] : []), ...(mcp ? [MCP_SECTION] : []), ...update, ...(storage ? [STORAGE_SECTION] : []), ...support, ...(wireLog ? [DEBUG_SECTION] : [])]
+    return [...own, ...(plugins ? [PLUGINS_SECTION] : []), ...sourceSections(sources ?? []), ...(knowledge ? [KNOWLEDGE_SECTION] : []), ...(browser ? [BROWSER_SECTION] : []), ...(phones ? [MOBILE_SECTION] : []), ...(skills ? [SKILLS_SECTION] : []), ...(mcp ? [MCP_SECTION] : []), ...update, ...(storage ? [STORAGE_SECTION] : []), ...(wireLog ? [DEBUG_SECTION] : [])]
   }, [sources, browser, phones, storage, knowledge, skills, mcp, sessionImport, accounts, modelProviders, agentProxy, chatCommands, wireLog, plugins, run, permissions, backendLocation, closeBehavior, locale])
   const requestedId = useCore((state) => state.settingsSection)
   const activeId = requestedId === 'run' ? 'permissions' : requestedId ?? SECTIONS[0]?.id ?? ''

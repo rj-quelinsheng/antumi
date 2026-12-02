@@ -1,4 +1,3 @@
-import { SupportActions } from './ContactAuthor'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
   CHANNEL_DEFAULTS, CHANNEL_PLATFORMS, ChannelInput, agentDescriptor, channelPlatform, translatedText,
@@ -379,7 +378,7 @@ function ChannelDialog({ profileId, platform, channel, agent, hasProvider, onClo
       <li>{t('AgentChannels.offlineHint')}</li>
     </ul>
     </div>
-    {error && <p className="modal-error" role="alert">{error}<SupportActions error={error} /></p>}
+    {error && <p className="modal-error" role="alert">{error}</p>}
     <footer className="modal-footer agent-channel-footer">
       <button type="button" className="button ghost" disabled={busy} onClick={onClose}>{t('AgentChannels.cancel')}</button>
       <button type="button" className="button primary" disabled={busy} onClick={() => void save()}>{t('AgentChannels.save')}</button>

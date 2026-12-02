@@ -16,7 +16,6 @@ import { startPanelWindowPage, thisPanelKind } from './panel-window-page'
 import { PanelWindow } from './components/PanelWindow'
 import { CloseConfirmDialog } from './components/CloseConfirmDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
-import { ContactAuthorDialog } from './components/ContactAuthor'
 import { WindowErrorBoundary } from './components/WindowErrorBoundary'
 import { ServerFolderDialog } from './components/ServerFolderDialog'
 import { SettingsPage } from './components/SettingsPage'
@@ -87,6 +86,5 @@ createRoot(root).render(
       <CloseConfirmDialog />
       <ServerFolderDialog />
     </WindowErrorBoundary>
-    <ContactAuthorDialog />
   </StrictMode>
 )

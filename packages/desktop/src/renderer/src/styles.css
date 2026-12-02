@@ -4008,14 +4008,6 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .release-notes-dialog .update-actions { justify-content: flex-end; }
 
 .statusbar-divider { flex-shrink: 0; width: 1px; height: 14px; margin: 0 4px; background: var(--border); }
-.statusbar .statusbar-feedback { display: inline-flex; align-items: center; gap: 4px; width: auto; height: 24px; padding: 0 6px; }
-.statusbar .statusbar-feedback svg { width: 15px; height: 15px; }
-.statusbar .statusbar-feedback[aria-expanded='true'] { background: var(--surface-muted); color: var(--text); }
-.feedback-issue-link { color: inherit; text-decoration: none; }
-.feedback-community-dialog { width: min(420px, calc(100vw - 32px)); }
-.feedback-community-dialog .modal-body { gap: 12px; padding: 22px; }
-.feedback-community-description { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
-.feedback-community-qr { display: block; width: min(100%, 330px); max-height: calc(100dvh - 180px); margin: 0 auto; border-radius: var(--radius-sm); object-fit: contain; }
 
 .statusbar :is(.statusbar-settings, .statusbar-help) {
   width: 24px;
@@ -5716,22 +5708,12 @@ div.inspector-empty > p { margin: 0 0 8px; }
   outline-offset: 2px;
 }
 
-.project-star-actions { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .settings-row:has(.project-star-actions) { flex-wrap: wrap; }
 .settings-row:has(.project-star-actions) .settings-row-text { flex: 1 1 32ch; }
 .settings-row-control:has(.project-star-actions) { margin-left: auto; }
-.project-star-actions a { text-decoration: none; }
-.project-star-actions svg { width: 16px; height: 16px; }
-.project-star-thanks { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
-.project-star-thanks svg { fill: currentColor; }
-.support-feedback-link { text-decoration: none; }
 .settings-row:has(.support-share-button) { flex-wrap: wrap; }
 .settings-row:has(.support-share-button) .settings-row-text { flex: 1 1 32ch; }
 .settings-row-control:has(.support-share-button) { margin-left: auto; }
-.support-share-status { display: block; }
-.support-share-status:not(:empty) { margin-top: 8px; }
-.support-share-status[data-error] { color: var(--danger); }
-.support-wechat-qr { display: block; height: auto; border-radius: var(--radius-sm); }
 
 .task-launch-dialog { width: min(420px, calc(100vw - 32px)); border-radius: var(--radius-lg); }
 .task-launch-dialog .modal-body { padding: 24px; gap: 16px; }
@@ -11891,23 +11873,10 @@ button.squad-member-main { cursor: pointer; }
 .source-updates[data-inspector] .md-editor-readonly .cm-editor { max-height: none; }
 
 /* One contact surface, shared by error messages and Help. */
-.support-actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-inline-start: 8px; font: inherit; }
 .integration-help { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 .integration-help-title { margin: 0 0 4px; font-size: 13px; color: var(--text); }
 .integration-help-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 .integration-help-actions > .link-button { margin: 0; font-size: 12px; }
-.support-actions > .link-button { margin: 0; white-space: nowrap; font: inherit; text-decoration: none; }
-.support-actions > .link-button:hover { text-decoration: underline; }
-.contact-author-dialog { width: min(440px, calc(100vw - 32px)); overflow-y: auto; border-radius: var(--radius-lg); }
-.contact-author-dialog .modal-body { gap: 16px; }
-.contact-author-dialog p { margin: 0; line-height: 1.6; }
-.contact-author-dialog .modal-close svg { width: 16px; height: 16px; }
-.contact-author-qr { display: block; width: min(240px, 100%); height: auto; align-self: center; border-radius: var(--radius-sm); }
-.contact-author-report summary { cursor: pointer; color: var(--text-muted); }
-.contact-author-report p { margin: 8px 0; font-size: 12px; }
-.contact-author-report textarea { width: 100%; resize: vertical; font-family: var(--mono); font-size: 12px; }
-.contact-author-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.contact-author-actions > span { flex: 1 1 160px; font-size: 12px; }
 .error-toast { pointer-events: auto; flex-wrap: wrap; }
 .error-toast .toast-message { flex: 1 1 160px; }
 

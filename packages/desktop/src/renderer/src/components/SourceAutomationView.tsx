@@ -5,7 +5,6 @@ import { t } from '../i18n'
 import { inboxKey, type ActiveInbox } from '../source-inboxes'
 import { AUTOMATION_GROUPS, automationGroups } from '../source-automation'
 import { AnalysisStatus, SourceFixStatus } from './SourceFixStatus'
-import { SupportActions } from './ContactAuthor'
 
 // The latest runs of every source with automation on, grouped by where each stands, each a way
 // into its conversation or task. Read once on opening, then kept current as core tells of changes.
@@ -54,7 +53,7 @@ export function SourceAutomationView({ inboxes }: { inboxes: readonly ActiveInbo
 
   return (
     <section className="inbox-section inbox-automation" aria-label={t('SourceAutomation.title')}>
-      {error && <p className="inbox-error" role="alert">{error}<SupportActions error={error} /> <button type="button" className="link-button" onClick={() => setAttempt((count) => count + 1)}>{t('AutoInvestigation.retry')}</button></p>}
+      {error && <p className="inbox-error" role="alert">{error} <button type="button" className="link-button" onClick={() => setAttempt((count) => count + 1)}>{t('AutoInvestigation.retry')}</button></p>}
       {loading && empty && <p className="inbox-empty" role="status">{t('AutoInvestigation.loading')}</p>}
       {!loading && !error && empty && <p className="inbox-empty">{t('SourceAutomation.empty')}</p>}
       {AUTOMATION_GROUPS.map((group) => groups[group].length > 0 && (

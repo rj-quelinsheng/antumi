@@ -1,5 +1,5 @@
 import { localized, t, tr } from '../i18n'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { openGuide, setAwakeMode, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleGitPanel, toggleFilesPanel, togglePortsPanel, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useSchedulesOpen, useSchedulesSupported, useWorktreesSupported, type ConnectionState } from '../core-store'
 import { ALL_TABS, useBrowserTabs } from '../browser-state'
 import { formatBytes, worktreeRows, worktreeSummary } from '../worktree-groups'
@@ -7,7 +7,7 @@ import { useWorktrees } from '../worktree-store'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { usePanelShortcut } from '../panel-shortcuts'
 import { useCompactToolbar } from '../toolbar-layout'
-import { BoltIcon, BookIcon, BugIcon, WorktreeIcon, ChatIcon, CheckIcon, ClockIcon, CloseIcon, CoffeeIcon, FilesIcon, GearIcon, GitIcon, GlobeIcon, HelpIcon, MegaphoneIcon, PortsIcon, PulseIcon, TerminalIcon } from './icons'
+import { BoltIcon, BookIcon, WorktreeIcon, CheckIcon, ClockIcon, CoffeeIcon, FilesIcon, GearIcon, GitIcon, GlobeIcon, HelpIcon, PortsIcon, PulseIcon, TerminalIcon } from './icons'
 import { usePorts } from '../port-state'
 import { UsageBar } from './UsageBar'
 import { useFolderChanges } from './ConversationInspector'
@@ -16,9 +16,6 @@ import { Popover } from './Popover'
 import { UpdatesButton } from './UpdatesButton'
 import { openSetup } from '../setup-controller'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'
-import { useOccludesBrowser } from '../browser-occlusion'
-import wechatGroup from '../assets/wechat-group.png'
-import { useSupportIssueUrl } from './ContactAuthor'
 
 type ConnectionIssue = Exclude<ConnectionState, 'connected'>
 
@@ -94,69 +91,7 @@ function HelpButton() {
         <MenuItem icon={<BookIcon />} label={t('GuideView.guide')} onSelect={() => select(openGuide)} />
         <MenuItem icon={<PulseIcon />} label={t('SetupGuide.title')} onSelect={() => select(openSetup)} />
         <MenuItem icon={<BoltIcon />} label={t('KeyboardShortcuts.title')} onSelect={() => select(() => setSettingsOpen(true, 'keyboard-shortcuts'))} />
-        <div className="menu-separator" role="separator" />
-        {/* The icon its Settings section shows. */}
-        <MenuItem icon={<MegaphoneIcon />} label={t('SupportSettings.title')} onSelect={() => select(() => setSettingsOpen(true, 'support'))} />
       </ContextMenu>}
-    </>
-  )
-}
-
-function WechatGroupDialog({ onClose }: { onClose: () => void }) {
-  useOccludesBrowser()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-  const descriptionId = useId()
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
-  return <dialog ref={dialog} className="modal feedback-community-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
-    onCancel={(event) => { event.preventDefault(); onClose() }}
-    onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <div className="modal-body">
-      <header className="modal-header"><h2 id={titleId}>{t('StatusBar.joinCommunity')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={onClose}><CloseIcon /></button></header>
-      <p id={descriptionId} className="feedback-community-description">{t('StatusBar.scanCommunityQr')}</p>
-      <img className="feedback-community-qr" src={wechatGroup} alt={t('StatusBar.communityQr')} />
-    </div>
-  </dialog>
-}
-
-// Always in sight at the far end, with community and issue-reporting paths in one place.
-function FeedbackButton() {
-  const issueUrl = useSupportIssueUrl()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [at, setAt] = useState<MenuPoint | null>(null)
-  const [communityOpen, setCommunityOpen] = useState(false)
-  const closeMenu = () => setAt(null)
-  return (
-    <>
-      <span className="statusbar-divider" aria-hidden="true" />
-      <button
-        ref={trigger}
-        type="button"
-        className="tool-button statusbar-feedback"
-        aria-label={t('StatusBar.feedback')}
-        aria-haspopup="menu"
-        aria-expanded={at !== null}
-        data-tooltip={t('StatusBar.feedbackTooltip')}
-        data-tooltip-side="top-end"
-        onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect()
-          setAt(at ? null : { x: box.right, y: box.top })
-        }}
-      >
-        <MegaphoneIcon />
-        <span className="statusbar-label">{t('StatusBar.feedback')}</span>
-      </button>
-      {at && <ContextMenu at={at} align="end" above trigger={trigger.current} label={t('StatusBar.feedback')} onClose={closeMenu}>
-        <MenuItem icon={<ChatIcon />} label={t('StatusBar.joinCommunity')} onSelect={() => { closeMenu(); setCommunityOpen(true) }} />
-        <a className="menu-item feedback-issue-link" role="menuitem" href={issueUrl} target="_blank" rel="noreferrer" onClick={closeMenu}>
-          <span className="menu-item-icon"><BugIcon /></span><span className="menu-item-title">{t('StatusBar.submitGitHubIssue')}</span>
-        </a>
-      </ContextMenu>}
-      {communityOpen && <WechatGroupDialog onClose={() => setCommunityOpen(false)} />}
     </>
   )
 }
@@ -425,7 +360,6 @@ export function StatusBar({ panelsInTitleBar }: { panelsInTitleBar: boolean }) {
       <WorktreeButton />
       {!panelsInTitleBar && <UtilityPanelButtons side="top-end" />}
       <AwakeButton />
-      <FeedbackButton />
     </footer>
   )
 }

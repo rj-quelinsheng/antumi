@@ -96,7 +96,7 @@ export function MarkdownThemeLibrary({ onPreview }: { onPreview: (pack: Markdown
     </div>
     {message && <p role="status" className="settings-note">{message}</p>}
     {tab === 'community' ? <>
-      <p className="settings-note">{t(MARKDOWN_COMMUNITY_THEMES.length > 0 ? 'MarkdownTheme.communityAvailable' : 'MarkdownTheme.communityHint')} <a href="https://github.com/flyhero/antumi/tree/main/community/markdown-themes" target="_blank" rel="noreferrer">{t('MarkdownTheme.contribute')}</a></p>
+      <p className="settings-note">{t(MARKDOWN_COMMUNITY_THEMES.length > 0 ? 'MarkdownTheme.communityAvailable' : 'MarkdownTheme.communityHint')}</p>
       {MARKDOWN_COMMUNITY_THEMES.map((each) => {
         const installed = packs.find((pack) => pack.communityId === each.id)
         const update = communityThemeUpdate(each, installed)

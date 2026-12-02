@@ -1,4 +1,3 @@
-import { SupportActions } from './ContactAuthor'
 import { ProviderPicker } from './ProviderPicker'
 import { usePreferences } from '../preferences'
 import { t, tr } from '../i18n'
@@ -292,7 +291,7 @@ export function NewTaskDialog() {
         {/* The app's toast renders below the modal's top layer, so errors show here instead. */}
         {error && (
           <p className="modal-error" role="alert">
-            {error}<SupportActions error={error} />
+            {error}
           </p>
         )}
 

@@ -1,4 +1,3 @@
-import { SupportActions } from './ContactAuthor'
 import { getLocale, t, tr } from '../i18n'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { AGENT_KINDS, AUTO_BACKEND, agentDescriptor, agentReadiness, backendChoice, backendChoices, type AgentCliInstallation, type AgentKind, type DetectedAgent, type EnvironmentCheck } from '@antumi/protocol'
@@ -115,7 +114,7 @@ function CliMaintenance({ kind, check }: { kind: AgentKind; check: EnvironmentCh
           {compatibility.rollbackCommand && <Fix label={t('agentCli.rollback')} command={compatibility.rollbackCommand} />}
         </>
       )}
-      {operationVisible && error && <p className="settings-row-description" role="status">{error}<SupportActions error={error} /></p>}
+      {operationVisible && error && <p className="settings-row-description" role="status">{error}</p>}
       {blockers.map((conversation) => (
         <button key={conversation.id} type="button" className="button ghost" onClick={() => selectConversation(conversation.id)}>
           {t('agentCli.openConversation', { title: conversation.title })}
@@ -135,7 +134,7 @@ function CliMaintenance({ kind, check }: { kind: AgentKind; check: EnvironmentCh
           </p>
         )}
         {supported && <p className="settings-row-description">{status ? cliStatusText(status) : t('agentCli.checking')}</p>}
-        {!operationVisible && error && <p className="settings-row-description">{error}<SupportActions error={error} /></p>}
+        {!operationVisible && error && <p className="settings-row-description">{error}</p>}
         {settled && (canUpgradeInApp ? (
           <>
             <div className="agent-install-actions">

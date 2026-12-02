@@ -79,12 +79,10 @@ Open **Settings → Pet** and select **Download & use** for your pet. In this de
 
 Check idle, working, waiting, and failed states, then blinking, gaze, turning, walking, dragging, and peeking for smooth connections. Check transparent edges and static frames at the smallest and largest sizes, on light and dark backgrounds, and with reduced motion. After changes, increase the version, rebuild, then select **Update & use** in Settings.
 
-## 5. Submit your pet for recommendation
+## 5. Share your pet
 
-Once you have built and previewed your pet, host the resource pack or source repository at a publicly accessible URL. Then [submit the link in an Antumi Issue](https://github.com/flyhero/antumi/issues/new) to have it considered for recommendation.
+Once you have built and previewed your pet, host the resource pack or source repository at a publicly accessible URL so others can import it.
 
 Include the pet's name and description, a preview image or animation, the resource pack or source repository link, and your preferred author credit so the artwork and format can be reviewed.
 
-After review, Antumi's author may add suitable pets to the recommendations so other users can discover and download them in **Settings → Pet**.
-
-Recommended pets are distributed through the catalog and Release attachments in the [pet resource repository](https://github.com/flyhero/antumi-pets). Antumi's author handles inclusion and publication. Keep published versions unchanged and increase the version for changes.
+Keep published versions unchanged and increase the version for changes.

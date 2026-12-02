@@ -98,7 +98,7 @@ With a Linux server that has a public IP, you can install an Antumi bridge on it
 
 On a 3 Mbps cloud server, a 2 MB picture takes about 5 to 7 seconds through the bridge.
 
-No server? Add the author on WeChat, `Wang_hero2014` (mention Antumi), to use the author's bridge: once you have its address, skip the install in steps 1 and 2 and enter it in step 3. It is shared by everyone who uses it, has limited bandwidth, and may not always be up.
+The bridge requires a Linux server reachable by both your computer and phone. Without one, use a local network or Tailscale connection instead.
 
 ### Away from home: your own server (WireGuard)
 

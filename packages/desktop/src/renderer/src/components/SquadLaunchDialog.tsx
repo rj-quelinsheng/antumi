@@ -1,4 +1,3 @@
-import { SupportActions } from './ContactAuthor'
 import { t, tr } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { agentSupportsPlan, ChatPermissionMode, checkSquadStart, squadModes, squadReadOnlyIssues, type SquadPlanRef, type Task } from '@antumi/protocol'
@@ -109,7 +108,7 @@ export function SquadLaunchDialog({ task, onSingle }: { task: Task; onSingle(): 
       {readOnlyIssue && squad ? (
         <p className="modal-error" role="alert">{squadReadOnlyIssueText(readOnlyIssue)}<button type="button" className="link-button" onClick={() => { close(); selectSquad(squad.id) }}>{t('SquadLaunchDialog.editSquad')}</button></p>
       ) : blocker ? <p className="modal-error" role="alert">{reasonText(blocker, blocker)}</p>
-        : error && <p className="modal-error" role="alert">{error}<SupportActions error={error} /></p>}
+        : error && <p className="modal-error" role="alert">{error}</p>}
       <footer className="modal-footer"><button type="button" className="button ghost" onClick={close}>{t('ChatCommandSettings.cancel')}</button><button type="submit" className="button primary" disabled={starting || Boolean(blocker || readOnlyIssue) || !squad || squad.archivedAt !== null || !modes.length}>{starting ? t('DiscussionDraft.starting') : planning ? t('SquadLaunchDialog.startPlanning') : t('ChatPlan.startSquadDevelopment')}</button></footer>
     </form>
   </dialog>
