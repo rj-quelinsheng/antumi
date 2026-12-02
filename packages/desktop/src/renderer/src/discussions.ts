@@ -1,7 +1,7 @@
 import { localized, t } from './i18n'
 import { create } from 'zustand'
-import { researchRound, reviewRound, type AgentKind, type Discussion, type DiscussionAction, type DiscussionCreate, type DiscussionFormat, type DiscussionMemberFields, type DiscussionMemberStatus, type DiscussionPost, type DiscussionState } from '@antumi/protocol'
-import { perform } from './core-store'
+import { DISCUSSION_WINDOW_SIZE, researchRound, reviewRound, type AgentKind, type Discussion, type DiscussionAction, type DiscussionCreate, type DiscussionFormat, type DiscussionMemberFields, type DiscussionMemberStatus, type DiscussionPost, type DiscussionPostPage, type DiscussionState } from '@antumi/protocol'
+import { perform, useCore } from './core-store'
 import { agentLabel } from './labels'
 
 // Each open group chat's posts, by discussion id: fetched when its page opens, kept up by
@@ -9,7 +9,79 @@ import { agentLabel } from './labels'
 // for it is not mistaken for all of them.
 export const useDiscussionPosts = create<Record<string, DiscussionPost[]>>()(() => ({}))
 
+type HistoryPage = DiscussionPostPage & { query: string; loading: boolean; failed: boolean }
+export const useDiscussionPages = create<Record<string, HistoryPage>>()(() => ({}))
+const pageRequests = new Map<string, object>()
+const followingPages = new Map<string, boolean>()
+
+export function setDiscussionFollowing(id: string, following: boolean): void {
+  followingPages.set(id, following)
+}
+
+// Keep just the out-of-window topic changes and questions these rows use.
+export function discussionContext(posts: readonly DiscussionPost[], candidates: readonly DiscussionPost[]): DiscussionPost[] {
+  const context = new Map<string, DiscussionPost>()
+  const all = mergePosts(candidates, posts)
+  const shown = new Set(posts.map(p => p.id))
+  for (const post of posts) {
+    const topic = all.findLast(p => p.topic && p.round <= post.round)
+    const question = post.kind === 'reply' ? all.findLast(p => p.kind === 'user' && p.sequence < post.sequence && post.memberId !== null && p.mentions.includes(post.memberId)) : undefined
+    for (const each of [topic, question]) if (each && !shown.has(each.id)) context.set(each.id, each)
+  }
+  return [...context.values()].sort((a, b) => a.sequence - b.sequence)
+}
+
+export async function loadDiscussionPage(id: string, direction: 'latest' | 'earlier' | 'newer' = 'latest', query = ''): Promise<boolean> {
+  const held = useDiscussionPages.getState()[id]
+  if (held?.loading && held.query === query) return false
+  const request = {}
+  pageRequests.set(id, request)
+  const reset = direction === 'latest' || held?.query !== query
+  const initial: HistoryPage = { posts: [], context: [], hasEarlier: false, hasNewer: false, query, loading: true, failed: false }
+  useDiscussionPages.setState({ [id]: reset ? initial : { ...held!, loading: true, failed: false } })
+  const page = await perform(rpc => rpc.call('discussions.postPage', {
+    id, query,
+    ...(!reset && direction === 'earlier' ? { before: held?.posts[0]?.sequence } : {}),
+    ...(!reset && direction === 'newer' ? { after: held?.posts.at(-1)?.sequence } : {})
+  }))
+  if (pageRequests.get(id) !== request) return false
+  pageRequests.delete(id)
+  const current = useDiscussionPages.getState()[id]
+  if (!page || !current) {
+    if (current) useDiscussionPages.setState({ [id]: { ...current, loading: false, failed: true } })
+    return false
+  }
+  const first = page.posts[0]?.sequence ?? Infinity
+  const buffered = reset ? current.posts.filter(p => p.sequence >= first) : current.posts
+  const merged = mergePosts(page.posts, buffered)
+  const backwards = !reset && direction === 'earlier'
+  const posts = backwards ? merged.slice(0, DISCUSSION_WINDOW_SIZE) : merged.slice(-DISCUSSION_WINDOW_SIZE)
+  const trimmed = merged.length > posts.length
+  const result: HistoryPage = {
+    posts, context: discussionContext(posts, mergePosts(mergePosts(current.context, current.posts), page.context)), query, loading: false, failed: false,
+    hasEarlier: backwards || reset ? page.hasEarlier : current.hasEarlier || trimmed,
+    hasNewer: backwards ? current.hasNewer || trimmed : page.hasNewer
+  }
+  useDiscussionPages.setState({ [id]: result })
+  useDiscussionPosts.setState({ [id]: posts })
+  return true
+}
+
 export function receiveDiscussionPosts(discussionId: string, posts: readonly DiscussionPost[]): void {
+  const page = useDiscussionPages.getState()[discussionId]
+  if (page) {
+    const first = page.posts[0]?.sequence ?? 0
+    const last = page.posts.at(-1)?.sequence ?? 0
+    const incoming = posts.filter(p => page.posts.some(held => held.id === p.id) || (!page.hasNewer && followingPages.get(discussionId) !== false && p.sequence >= last && (!page.query || p.text.toLowerCase().includes(page.query.toLowerCase()))))
+    const merged = mergePosts(page.posts, incoming)
+    const kept = merged.slice(-DISCUSSION_WINDOW_SIZE)
+    const context = discussionContext(kept, mergePosts(mergePosts(page.context, page.posts), posts))
+    useDiscussionPages.setState({ [discussionId]: { ...page, posts: kept, context,
+      hasEarlier: page.hasEarlier || kept.length < merged.length,
+      hasNewer: page.hasNewer || posts.some(p => p.sequence > last && p.sequence >= first && !incoming.includes(p) && (!page.query || p.text.toLowerCase().includes(page.query.toLowerCase()))) } })
+    useDiscussionPosts.setState({ [discussionId]: kept })
+    return
+  }
   useDiscussionPosts.setState((all) => {
     const known = all[discussionId]
     if (!known) return all
@@ -28,6 +100,12 @@ export function mergePosts(known: readonly DiscussionPost[], incoming: readonly 
 }
 
 export function forgetDiscussionPosts(discussionId: string): void {
+  pageRequests.delete(discussionId)
+  followingPages.delete(discussionId)
+  useDiscussionPages.setState(all => {
+    const { [discussionId]: _gone, ...rest } = all
+    return rest
+  }, true)
   useDiscussionPosts.setState((all) => {
     const { [discussionId]: _gone, ...rest } = all
     return rest
@@ -35,6 +113,10 @@ export function forgetDiscussionPosts(discussionId: string): void {
 }
 
 export async function loadDiscussionPosts(discussionId: string): Promise<void> {
+  if (useCore.getState().rpc?.features.includes('discussion-post-pages')) {
+    await loadDiscussionPage(discussionId)
+    return
+  }
   const posts = await perform((rpc) => rpc.call('discussions.posts', { id: discussionId }))
   // What arrived while asking is newer than the answer, or the same.
   if (posts) useDiscussionPosts.setState((all) => ({ ...all, [discussionId]: mergePosts(posts, all[discussionId] ?? []) }))

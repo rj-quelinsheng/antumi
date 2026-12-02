@@ -145,6 +145,25 @@ export const DiscussionPost = z.object({
 })
 export type DiscussionPost = z.infer<typeof DiscussionPost>
 
+export const DISCUSSION_PAGE_SIZE = 40
+export const DISCUSSION_WINDOW_SIZE = 160
+export const DiscussionPostPageAsk = z.object({
+  id: z.string().uuid(),
+  before: z.number().int().positive().optional(),
+  after: z.number().int().nonnegative().optional(),
+  limit: z.number().int().min(1).max(DISCUSSION_WINDOW_SIZE).default(DISCUSSION_PAGE_SIZE),
+  query: z.string().trim().max(256).default('')
+}).refine(p => p.before === undefined || p.after === undefined, { message: 'choose one paging direction' })
+export type DiscussionPostPageAsk = z.input<typeof DiscussionPostPageAsk>
+export const DiscussionPostPage = z.object({
+  posts: z.array(DiscussionPost).max(DISCUSSION_WINDOW_SIZE),
+  // Only the topic changes and questions needed to interpret this page, never rendered as rows.
+  context: z.array(DiscussionPost).max(DISCUSSION_WINDOW_SIZE * 2),
+  hasEarlier: z.boolean(),
+  hasNewer: z.boolean()
+})
+export type DiscussionPostPage = z.infer<typeof DiscussionPostPage>
+
 export const DiscussionCreate = z.object({
   title: z.string().trim().max(200).optional(),
   topic: z.string().trim().min(1).max(20000),

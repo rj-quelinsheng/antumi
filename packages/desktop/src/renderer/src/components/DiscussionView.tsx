@@ -1,10 +1,10 @@
 import { useShortcutHint } from '../keyboard-shortcuts'
-import { localized, t, tr } from '../i18n'
+import { localized, t, tr, useLocale } from '../i18n'
 import { useChatTypeface } from '../chat-typeface'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { checkDiscussionAction, checkDiscussionMention, checkEditDiscussionProjects, checkNewDiscussionTopic, checkRemoveDiscussionMember, currentTopic, MAX_DETAILS_LENGTH, memberLetter, researchRound, researchSteps, reviewRound, reviewSteps, stepwise, type ReviewStep, type Discussion, type DiscussionAction, type DiscussionMember, type DiscussionPost } from '@antumi/protocol'
 import { openDiscussionDraft, openDiscussionDraftWith, openOverview, perform, selectDiscussion, selectTask, useCore, useDiscussionFormatsSupported, useDiscussionMembersSupported, useDiscussionProjectsSupported, useDiscussionTopicsSupported } from '../core-store'
-import { archiveDiscussion, controlDiscussion, discussionProgress, EVERYONE, loadDiscussionPosts, newDiscussionTopic, removeDiscussionMember, setDiscussionProjects, MEMBER_STATUS_LABEL, mentionedMembers, postToDiscussion, renameDiscussion, useDiscussionPosts } from '../discussions'
+import { archiveDiscussion, controlDiscussion, discussionProgress, EVERYONE, loadDiscussionPosts, loadDiscussionPage, mergePosts, newDiscussionTopic, removeDiscussionMember, setDiscussionProjects, MEMBER_STATUS_LABEL, mentionedMembers, postToDiscussion, renameDiscussion, useDiscussionPosts, useDiscussionPages, setDiscussionFollowing } from '../discussions'
 import { agentLabel, messageTime, reasonText } from '../labels'
 import { setPreference, usePreferences } from '../preferences'
 import { ChatMarkdown } from './ChatMarkdown'
@@ -175,9 +175,9 @@ function MentionedText({ text, names }: { text: string; names: readonly string[]
   return <>{text.split(pattern).map((part, index) => (tags.includes(part) ? <span key={index} className="discussion-at">{part}</span> : part))}</>
 }
 
-function UserPost({ text, names = [], markdown = false }: { text: string; names?: readonly string[]; markdown?: boolean }) {
+function UserPost({ text, names = [], markdown = false, sequence }: { text: string; names?: readonly string[]; markdown?: boolean; sequence?: number }) {
   return (
-    <div className="discussion-msg" data-mine="">
+    <div className="discussion-msg" data-mine="" data-discussion-post={sequence}>
       <span className="discussion-face discussion-face-me" aria-hidden="true">{t('DiscussionView.me')}</span>
       <div className="discussion-msg-body">
         <div className="discussion-bubble">{markdown ? <ChatMarkdown text={text} /> : <MentionedText text={text} names={names} />}</div>
@@ -209,9 +209,9 @@ function PendingPost({ member }: { member: DiscussionMember | undefined }) {
 // One post, as a chat app lays a group out: a member's on the left, its face beside a bubble under
 // its name; the user's on the right; Antumi's own notes in the middle; the summary as a card.
 function Post({ post, discussion, topic, question }: { post: DiscussionPost; discussion: Discussion; topic: Topic; question?: DiscussionPost }) {
-  if (post.kind === 'notice') return <p className="discussion-system">{post.text}</p>
+  if (post.kind === 'notice') return <p className="discussion-system" data-discussion-post={post.sequence}>{post.text}</p>
   if (post.kind === 'user') {
-    return <UserPost text={post.text} names={discussion.members.map((member) => member.name)} />
+    return <UserPost text={post.text} names={discussion.members.map((member) => member.name)} sequence={post.sequence} />
   }
   // A member that has left still answers for what it said, under its name and letter.
   const current = discussion.members.find((each) => each.id === post.memberId)
@@ -219,7 +219,7 @@ function Post({ post, discussion, topic, question }: { post: DiscussionPost; dis
   const summary = post.kind === 'summary' && post.state === 'done'
   if (summary && post.stage === 'final' && discussion.format === 'review') return <FinalDraft post={post} discussion={discussion} member={member} topic={topic} />
   return (
-    <article className="discussion-msg" data-kind={post.kind} data-state={post.state}>
+    <article className="discussion-msg" data-kind={post.kind} data-state={post.state} data-discussion-post={post.sequence}>
       <MemberFace member={member} letter={post.memberId ? memberLetter(discussion, post.memberId) : null} />
       <div className="discussion-msg-body">
         <PostHead post={post} member={member} chair={member !== undefined && member.id === discussion.chairId ? (discussion.format === 'review' ? t('DiscussionView.author') : t('DiscussionView.chair')) : null} left={member !== undefined && current === undefined} />
@@ -332,7 +332,7 @@ function ResearchProgress({ discussion, posts }: { discussion: Discussion; posts
 
 // Research's posts by step: the split, the findings side by side as they were written each on
 // their own, then the report.
-function ResearchRounds({ discussion, posts }: { discussion: Discussion; posts: readonly DiscussionPost[] }) {
+function ResearchRounds({ discussion, posts, context = posts }: { discussion: Discussion; posts: readonly DiscussionPost[]; context?: readonly DiscussionPost[] }) {
   const sideBySide = usePreferences((p) => p.discussionSideBySide)
   const rounds = new Map<number, DiscussionPost[]>()
   for (const post of posts) rounds.set(post.round, [...(rounds.get(post.round) ?? []), post])
@@ -355,7 +355,7 @@ function ResearchRounds({ discussion, posts }: { discussion: Discussion; posts: 
                 {findings.map((post) => <Post key={post.id} post={post} discussion={discussion} topic={topic} />)}
               </div>
             )}
-            {rest.map((post) => <Post key={post.id} post={post} discussion={discussion} topic={topic} question={post.kind === 'reply' ? askedOf(posts, post) : undefined} />)}
+            {rest.map((post) => <Post key={post.id} post={post} discussion={discussion} topic={topic} question={post.kind === 'reply' ? askedOf(context, post) : undefined} />)}
           </section>
         )
       })}
@@ -365,7 +365,7 @@ function ResearchRounds({ discussion, posts }: { discussion: Discussion; posts: 
 
 // A review's posts by round, each opened by what the round is; reviews of one draft side by side,
 // as they were written each on their own.
-function ReviewRounds({ discussion, posts }: { discussion: Discussion; posts: readonly DiscussionPost[] }) {
+function ReviewRounds({ discussion, posts, context = posts }: { discussion: Discussion; posts: readonly DiscussionPost[]; context?: readonly DiscussionPost[] }) {
   const sideBySide = usePreferences((p) => p.discussionSideBySide)
   const rounds = new Map<number, DiscussionPost[]>()
   for (const post of posts) rounds.set(post.round, [...(rounds.get(post.round) ?? []), post])
@@ -393,7 +393,7 @@ function ReviewRounds({ discussion, posts }: { discussion: Discussion; posts: re
             {rest.map((post) => (
               <Fragment key={post.id}>
                 {post.stage === 'final' && <p className="discussion-system">{post.verdict === 'pass' ? t('DiscussionView.allPassedFinal', { version: post.version ?? 1 }) : t('DiscussionView.finalWithoutPass', { version: post.version ?? 1 })}</p>}
-                <Post post={post} discussion={discussion} topic={topic} question={post.kind === 'reply' ? askedOf(posts, post) : undefined} />
+                <Post post={post} discussion={discussion} topic={topic} question={post.kind === 'reply' ? askedOf(context, post) : undefined} />
               </Fragment>
             ))}
           </section>
@@ -417,12 +417,12 @@ function askedOf(posts: readonly DiscussionPost[], reply: DiscussionPost): Discu
 // Posts by round, each opened by a note in the middle. The first round's independent answers go one
 // after another, or side by side to compare them; the summary is announced by who gives it. A new
 // topic the user moved the group on to opens its first round, and its rounds count from there.
-function Rounds({ discussion, posts }: { discussion: Discussion; posts: readonly DiscussionPost[] }) {
+function Rounds({ discussion, posts, context = posts }: { discussion: Discussion; posts: readonly DiscussionPost[]; context?: readonly DiscussionPost[] }) {
   const sideBySide = usePreferences((p) => p.discussionSideBySide)
   const rounds = new Map<number, DiscussionPost[]>()
   for (const post of posts) rounds.set(post.round, [...(rounds.get(post.round) ?? []), post])
   const chair = discussion.members.find((member) => member.id === discussion.chairId)
-  const moves = posts.filter((post) => post.topic)
+  const moves = context.filter((post) => post.topic)
   return (
     <>
       {[...rounds].map(([round, list]) => {
@@ -454,7 +454,7 @@ function Rounds({ discussion, posts }: { discussion: Discussion; posts: readonly
             {rest.map((post) => (
               <Fragment key={post.id}>
                 {post.kind === 'summary' && <p className="discussion-system">{tr('DiscussionView.discussionEnded', { value1: chair ? t('DiscussionView.summary_901', { value1: chair.name }) : t('DiscussionView.summary') })}</p>}
-                <Post post={post} discussion={discussion} topic={topic} question={post.kind === 'reply' ? askedOf(posts, post) : undefined} />
+                <Post post={post} discussion={discussion} topic={topic} question={post.kind === 'reply' ? askedOf(context, post) : undefined} />
               </Fragment>
             ))}
           </section>
@@ -464,10 +464,125 @@ function Rounds({ discussion, posts }: { discussion: Discussion; posts: readonly
   )
 }
 
+const HISTORY_PAGE = 40
+const HISTORY_LIMIT = 160
+
+const PagedDiscussionPosts = memo(function PagedDiscussionPosts({ discussion, posts, context }: { discussion: Discussion; posts: readonly DiscussionPost[]; context: readonly DiscussionPost[] }) {
+  useLocale(state => state.locale)
+  const all = useMemo(() => mergePosts(context, posts), [context, posts])
+  return discussion.format === 'review' ? <ReviewRounds discussion={discussion} posts={posts} context={all} /> : discussion.format === 'research' ? <ResearchRounds discussion={discussion} posts={posts} context={all} /> : <Rounds discussion={discussion} posts={posts} context={all} />
+})
+
+const PagedDiscussionHistory = memo(function PagedDiscussionHistory({ discussion, list, query, follow }: { discussion: Discussion; list: RefObject<HTMLDivElement | null>; query: string; follow: (value: boolean) => void }) {
+  useLocale(state => state.locale)
+  const page = useDiscussionPages(all => all[discussion.id])
+  const restore = useRef<{ sequence: string; offset: number } | 'latest' | null>(null)
+  const previousTop = useRef(0)
+  const navigate = useCallback(async (direction: 'latest' | 'earlier' | 'newer') => {
+    const element = list.current
+    if (!element || useDiscussionPages.getState()[discussion.id]?.loading) return
+    follow(false)
+    if (direction === 'latest') restore.current = 'latest'
+    else {
+      const top = element.getBoundingClientRect().top
+      const anchor = [...element.querySelectorAll<HTMLElement>('[data-discussion-post]')].find(row => row.getBoundingClientRect().bottom > top)
+      if (anchor) restore.current = { sequence: anchor.dataset.discussionPost!, offset: anchor.getBoundingClientRect().top - top }
+    }
+    if (!await loadDiscussionPage(discussion.id, direction, query)) restore.current = null
+  }, [discussion.id, list, query, follow])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const current = useDiscussionPages.getState()[discussion.id]
+      if (!current || current.query !== query) { follow(false); restore.current = 'latest'; void loadDiscussionPage(discussion.id, 'latest', query) }
+    }, query ? 200 : 0)
+    return () => clearTimeout(timer)
+  }, [discussion.id, query, follow])
+  useLayoutEffect(() => {
+    const element = list.current
+    if (!element || !page || page.loading || !restore.current) return
+    if (restore.current === 'latest') { element.scrollTop = element.scrollHeight; follow(!query && !page.hasNewer) }
+    else {
+      const anchor = element.querySelector<HTMLElement>(`[data-discussion-post="${restore.current.sequence}"]`)
+      if (anchor) element.scrollTop += anchor.getBoundingClientRect().top - element.getBoundingClientRect().top - restore.current.offset
+    }
+    previousTop.current = element.scrollTop
+    restore.current = null
+  }, [page, list, query, follow])
+  useEffect(() => {
+    const element = list.current
+    if (!element) return
+    previousTop.current = element.scrollTop
+    const scroll = () => {
+      const upwards = element.scrollTop < previousTop.current
+      previousTop.current = element.scrollTop
+      if (upwards && element.scrollTop < 120 && page?.hasEarlier && !page.loading && !page.failed) void navigate('earlier')
+    }
+    element.addEventListener('scroll', scroll)
+    return () => element.removeEventListener('scroll', scroll)
+  }, [page, list, navigate])
+  return <>
+    {page?.hasEarlier && <p className="discussion-system"><button className="link-button" type="button" disabled={page.loading} onClick={() => void navigate('earlier')}>{t('DiscussionView.earlierMessagesPage')}</button></p>}
+    {query && <p className="discussion-system">{t('DiscussionView.pagedSearch')}</p>}
+    {page?.failed && <p className="discussion-system"><button className="link-button" type="button" onClick={() => void navigate('latest')}>{t('DiscussionView.retryHistory')}</button></p>}
+    {(!page || page.loading) && <p className="muted" role="status">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
+    {page && !page.hasEarlier && !query && <UserPost text={discussion.topic} markdown />}
+    {page && <PagedDiscussionPosts discussion={discussion} posts={page.posts} context={page.context} />}
+    {page?.hasNewer && <p className="discussion-system">
+      <button className="link-button" type="button" disabled={page.loading} onClick={() => void navigate('newer')}>{t('DiscussionView.newerMessages')}</button>
+      {' '}<button className="link-button" type="button" disabled={page.loading} onClick={() => void navigate('latest')}>{t('DiscussionView.backToLatest')}</button>
+    </p>}
+  </>
+})
+
+const DiscussionHistory = memo(function DiscussionHistory({ discussion, posts, list, finding, follow }: { discussion: Discussion; posts: readonly DiscussionPost[] | undefined; list: RefObject<HTMLDivElement | null>; finding: boolean; follow: (value: boolean) => void }) {
+  useLocale((state) => state.locale)
+  const [endingAt, setEndingAt] = useState<number | null>(null)
+  const [limit, setLimit] = useState(HISTORY_PAGE)
+  const restore = useRef<{ height: number; top: number } | 'latest' | null>(null)
+  const endIndex = endingAt === null ? -1 : posts?.findIndex((post) => post.sequence > endingAt) ?? -1
+  const end = endIndex < 0 ? posts?.length ?? 0 : endIndex
+  const start = Math.max(0, end - limit)
+  const shown = finding ? posts : posts?.slice(start, end)
+  useLayoutEffect(() => {
+    const element = list.current
+    if (element && restore.current) {
+      element.scrollTop = restore.current === 'latest' ? element.scrollHeight : restore.current.top + element.scrollHeight - restore.current.height
+      restore.current = null
+    }
+  }, [endingAt, limit, list])
+  const earlier = () => {
+    const element = list.current
+    if (!posts || !element || start === 0) return
+    restore.current = { height: element.scrollHeight, top: element.scrollTop }
+    follow(false)
+    setEndingAt(posts[Math.max(0, end - (limit >= HISTORY_LIMIT ? HISTORY_PAGE : 0) - 1)]!.sequence)
+    setLimit(Math.min(HISTORY_LIMIT, limit + HISTORY_PAGE))
+  }
+  const latest = () => {
+    restore.current = 'latest'
+    follow(true)
+    setEndingAt(null)
+    setLimit(HISTORY_PAGE)
+  }
+  return <>
+    {!finding && start > 0 && <p className="discussion-system"><button className="link-button" type="button" onClick={earlier}>{t('DiscussionView.earlierMessages', { count: start })}</button></p>}
+    {(finding || start === 0) && <UserPost text={discussion.topic} markdown />}
+    {shown ? discussion.format === 'review' ? <ReviewRounds discussion={discussion} posts={shown} context={posts} /> : discussion.format === 'research' ? <ResearchRounds discussion={discussion} posts={shown} context={posts} /> : <Rounds discussion={discussion} posts={shown} context={posts} /> : <p className="muted">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
+    {!finding && endingAt !== null && <p className="discussion-system">
+      {end < (posts?.length ?? 0) && <button className="link-button" type="button" onClick={() => {
+        follow(false)
+        setEndingAt(posts![Math.min(posts!.length, end + HISTORY_PAGE) - 1]!.sequence)
+      }}>{t('DiscussionView.newerMessages')}</button>}
+      {' '}<button className="link-button" type="button" onClick={latest}>{t('DiscussionView.backToLatest')}</button>
+    </p>}
+  </>
+})
+
 export function DiscussionView({ id }: { id: string }) {
   const sendLabel = useShortcutHint('send-message', t('ChatComposer.send'))
   const discussion = useCore((s) => s.discussions[id])
   const posts = useDiscussionPosts((all) => all[id])
+  const paged = useCore(s => s.rpc?.features.includes('discussion-post-pages') ?? false)
   const width = usePreferences((s) => s.chatWidth)
   const typeface = useChatTypeface()
   const [renaming, setRenaming] = useState(false)
@@ -490,6 +605,7 @@ export function DiscussionView({ id }: { id: string }) {
   const pinned = useRef(true)
   const find = useChatFindState(id)
   const findOpened = useCallback(() => { pinned.current = false }, [])
+  const follow = useCallback((value: boolean) => { pinned.current = value; setDiscussionFollowing(id, value) }, [id])
 
   useEffect(() => { if (!posts) void loadDiscussionPosts(id) }, [id, posts])
   // Follows new posts while the user is at the bottom; leaves them be once they scroll up.
@@ -600,10 +716,10 @@ export function DiscussionView({ id }: { id: string }) {
             onScroll={(event) => {
               const element = event.currentTarget
               pinned.current = !find.open && element.scrollHeight - element.scrollTop - element.clientHeight < 48
+              if (paged) setDiscussionFollowing(id, pinned.current)
             }}
           >
-            <UserPost text={discussion.topic} markdown />
-            {posts ? review ? <ReviewRounds discussion={discussion} posts={posts} /> : research ? <ResearchRounds discussion={discussion} posts={posts} /> : <Rounds discussion={discussion} posts={posts} /> : <p className="muted">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
+            {paged ? <PagedDiscussionHistory key={id} discussion={discussion} list={list} query={find.query.trim().slice(0, 256)} follow={follow} /> : <DiscussionHistory key={id} discussion={discussion} posts={posts} list={list} finding={find.open} follow={follow} />}
           </div>
           <div className="chat-dock">
             {!archived && <DiscussionRequests discussion={discussion} />}

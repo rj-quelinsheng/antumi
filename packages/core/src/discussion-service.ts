@@ -15,6 +15,8 @@ import {
   DiscussionCreate,
   DiscussionMemberFields,
   DiscussionPost,
+  DiscussionPostPage,
+  DiscussionPostPageAsk,
   PLAN_TOOLS,
   researchRound,
   reviewRound,
@@ -115,6 +117,39 @@ export class DiscussionService {
   posts(id: string): DiscussionPost[] {
     this.get(id)
     return this.storedPosts(id).map(({ delivered: _delivered, ...post }) => post)
+  }
+
+  postPage(ask: DiscussionPostPageAsk): DiscussionPostPage {
+    const { id, before, after, limit, query } = DiscussionPostPageAsk.parse(ask)
+    this.get(id)
+    const filter = `discussion_id = ?${query ? ' AND instr(lower(text), lower(?)) > 0' : ''}`
+    const args: SQLInputValue[] = query ? [id, query] : [id]
+    const cursor = before !== undefined ? ' AND sequence < ?' : after !== undefined ? ' AND sequence > ?' : ''
+    const rows = this.db.prepare(`${POST_SELECT} WHERE ${filter}${cursor} ORDER BY sequence ${after !== undefined ? 'ASC' : 'DESC'} LIMIT ?`)
+      .all(...args, ...(before !== undefined ? [before] : after !== undefined ? [after] : []), limit)
+    const publicPost = (row: Record<string, unknown>) => {
+      const { delivered: _delivered, ...post } = this.parsePost(row)
+      return post
+    }
+    const posts = rows.map(publicPost).sort((a, b) => a.sequence - b.sequence)
+    const context = new Map<string, DiscussionPost>()
+    const topic = this.db.prepare(`${POST_SELECT} WHERE discussion_id = ? AND topic = 1 AND round <= ? ORDER BY sequence DESC LIMIT 1`)
+    const question = this.db.prepare(`${POST_SELECT} WHERE discussion_id = ? AND kind = 'user' AND sequence < ?
+      AND EXISTS (SELECT 1 FROM json_each(mentions) WHERE value = ?) ORDER BY sequence DESC LIMIT 1`)
+    const add = (row: Record<string, unknown> | undefined) => {
+      if (row) { const post = publicPost(row); context.set(post.id, post) }
+    }
+    for (const post of posts) {
+      add(topic.get(id, post.round))
+      if (post.kind === 'reply' && post.memberId) add(question.get(id, post.sequence, post.memberId))
+    }
+    const first = posts[0]?.sequence
+    const last = posts.at(-1)?.sequence
+    return {
+      posts, context: [...context.values()].sort((a, b) => a.sequence - b.sequence),
+      hasEarlier: first !== undefined && this.db.prepare(`SELECT 1 FROM discussion_posts WHERE ${filter} AND sequence < ? LIMIT 1`).get(...args, first) !== undefined,
+      hasNewer: last !== undefined && this.db.prepare(`SELECT 1 FROM discussion_posts WHERE ${filter} AND sequence > ? LIMIT 1`).get(...args, last) !== undefined
+    }
   }
 
   async create(fields: DiscussionCreate): Promise<Discussion> {

@@ -1,11 +1,68 @@
-import { describe, expect, it } from 'vitest'
-import type { DiscussionPost } from '@antumi/protocol'
-import { discussionProgress, EVERYONE, mentionChoices, mentionedMembers, mentionQuery, mergePosts } from './discussions'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createRpcClient, RpcRequest, type DiscussionPost, type RpcConnection } from '@antumi/protocol'
+import { useCore } from './core-store'
+import { discussionProgress, EVERYONE, mentionChoices, mentionedMembers, mentionQuery, mergePosts, useDiscussionPages, useDiscussionPosts, loadDiscussionPage, receiveDiscussionPosts, forgetDiscussionPosts, setDiscussionFollowing } from './discussions'
 
 const post = (sequence: number, patch: Partial<DiscussionPost> = {}): DiscussionPost => ({
   id: `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`, discussionId: '00000000-0000-4000-8000-000000000100',
   sequence, round: 1, memberId: null, kind: 'user', text: `p${sequence}`, mentions: [], topic: false, state: 'done', error: null, stage: null, version: null, verdict: null, createdAt: 0, updatedAt: sequence,
   ...patch
+})
+
+describe('paged discussion history', () => {
+  const id = post(1).discussionId
+  afterEach(() => { forgetDiscussionPosts(id); useCore.setState({ rpc: null }) })
+  function connection() {
+    const sent: Array<ReturnType<typeof RpcRequest.parse>> = []
+    const client = createRpcClient(frame => sent.push(RpcRequest.parse(JSON.parse(frame))))
+    const rpc: RpcConnection = { ...client, features: ['discussion-post-pages'], close() {}, closed: new Promise(() => {}) }
+    useCore.setState({ rpc })
+    return { sent, reply: (index: number, posts: DiscussionPost[], hasEarlier = false, hasNewer = false) => rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[index]!.id, result: { posts, context: [], hasEarlier, hasNewer } })) }
+  }
+  it('bounds cached rows while paging in both directions and preserves updates arriving in flight', async () => {
+    const { sent, reply } = connection()
+    let request = loadDiscussionPage(id)
+    receiveDiscussionPosts(id, [post(200, { text: 'live', updatedAt: 1000 })])
+    reply(0, Array.from({ length: 40 }, (_, i) => post(i + 161)), true)
+    await request
+    expect(useDiscussionPosts.getState()[id]?.at(-1)?.text).toBe('live')
+    for (let page = 1; page <= 4; page++) {
+      request = loadDiscussionPage(id, 'earlier')
+      expect(sent[page]?.params).toMatchObject({ before: 201 - page * 40 })
+      reply(page, Array.from({ length: 40 }, (_, i) => post(161 - page * 40 + i)), page < 4, true)
+      await request
+      expect(useDiscussionPosts.getState()[id]!.length).toBeLessThanOrEqual(160)
+    }
+    expect(useDiscussionPosts.getState()[id]?.[0]?.sequence).toBe(1)
+    expect(useDiscussionPosts.getState()[id]?.at(-1)?.sequence).toBe(160)
+    request = loadDiscussionPage(id, 'newer')
+    expect(sent.at(-1)?.params).toMatchObject({ after: 160 })
+    reply(5, Array.from({ length: 40 }, (_, i) => post(161 + i)))
+    await request
+    expect(useDiscussionPosts.getState()[id]?.[0]?.sequence).toBe(41)
+    expect(useDiscussionPages.getState()[id]?.hasEarlier).toBe(true)
+    setDiscussionFollowing(id, false)
+    receiveDiscussionPosts(id, [post(201)])
+    expect(useDiscussionPosts.getState()[id]?.[0]?.sequence).toBe(41)
+    expect(useDiscussionPosts.getState()[id]?.at(-1)?.sequence).toBe(200)
+    expect(useDiscussionPages.getState()[id]?.hasNewer).toBe(true)
+  })
+  it('ignores a late page from a superseded search and a deleted discussion', async () => {
+    const { sent, reply } = connection()
+    const old = loadDiscussionPage(id, 'latest', 'old')
+    const current = loadDiscussionPage(id, 'latest', 'new')
+    reply(1, [post(2, { text: 'new' })])
+    await current
+    reply(0, [post(1, { text: 'old' })])
+    await old
+    expect(useDiscussionPages.getState()[id]?.query).toBe('new')
+    expect(useDiscussionPosts.getState()[id]?.map(p => p.sequence)).toEqual([2])
+    const deleted = loadDiscussionPage(id)
+    forgetDiscussionPosts(id)
+    reply(sent.length - 1, [post(3)])
+    await deleted
+    expect(useDiscussionPosts.getState()[id]).toBeUndefined()
+  })
 })
 
 describe('group chat helpers', () => {

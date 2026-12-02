@@ -1,5 +1,11 @@
 // Application-owned text. Values and external content are passed separately.
 export const MESSAGES = {
+  "DiscussionView.earlierMessagesPage": { "zh": "查看更早的消息（每次 40 条）", "en": "Earlier messages (40 at a time)" },
+  "DiscussionView.pagedSearch": { "zh": "搜索全部历史，结果分段显示；可继续查看更早或后面的结果。", "en": "Searching all history; results are paged. Browse earlier or newer results below." },
+  "DiscussionView.retryHistory": { "zh": "历史读取失败，点击重试", "en": "History could not load. Retry" },
+  "DiscussionView.earlierMessages": { "zh": "查看更早的消息（还有 {count} 条）", "en": "Earlier messages ({count} more)" },
+  "DiscussionView.newerMessages": { "zh": "查看后面的消息", "en": "Newer messages" },
+  "DiscussionView.backToLatest": { "zh": "回到最新", "en": "Back to latest" },
   "ProviderPicker.switch": { "zh": "更换服务商", "en": "Switch provider" },
   "ProviderPicker.unavailable": { "zh": "服务商不可用", "en": "Provider unavailable" },
   "ProviderPicker.unavailableHint": { "zh": "这个服务商已删除或不再服务该 Agent，请重新选择或检查设置", "en": "This provider was removed or no longer serves this agent. Choose another or check settings." },

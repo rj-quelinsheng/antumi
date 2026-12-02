@@ -7,3 +7,4 @@ dist/
 .env*
 .idea/
 work/
+packages/desktop/.discussion-benchmark/

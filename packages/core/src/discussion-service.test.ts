@@ -106,6 +106,48 @@ describe('DiscussionService', () => {
   }
   const kinds = (posts: DiscussionPost[]) => posts.map((post) => `${post.round}:${post.kind}:${post.state}`)
 
+  it('reads bounded cursor pages, with topic and question context outside the page', async () => {
+    const discussion = await discussions.create(fields())
+    await until(() => state(discussion.id) === 'done')
+    const db = new DatabaseSync(path.join(root, 'antumi.db'))
+    try {
+      db.prepare('DELETE FROM discussion_posts WHERE discussion_id = ?').run(discussion.id)
+      const insert = db.prepare(`INSERT INTO discussion_posts
+        (id, discussion_id, sequence, round, member_id, kind, text, mentions, topic, state, created_at, updated_at)
+        VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'done', 0, 0)`)
+      for (let n = 1; n <= 405; n++) insert.run(
+        `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, discussion.id, n,
+        n === 1 ? null : discussion.members[0]!.id, n === 1 ? 'user' : 'reply',
+        n === 1 ? 'new topic' : n % 11 === 0 ? `缓存 100% ${n}` : `post ${n}`,
+        n === 1 ? JSON.stringify([discussion.members[0]!.id]) : '[]', n === 1 ? 1 : 0)
+      const latest = discussions.postPage({ id: discussion.id })
+      expect(latest.posts.map(p => p.sequence)).toEqual(Array.from({ length: 40 }, (_, i) => i + 366))
+      expect(latest.hasEarlier).toBe(true)
+      expect(latest.hasNewer).toBe(false)
+      expect(latest.context.map(p => p.sequence)).toEqual([1])
+      expect(latest.posts.every(p => !('delivered' in p))).toBe(true)
+      const seen = [...latest.posts]
+      let page = latest
+      while (page.hasEarlier) {
+        page = discussions.postPage({ id: discussion.id, before: page.posts[0]!.sequence })
+        expect(page.posts.length).toBeLessThanOrEqual(40)
+        seen.unshift(...page.posts)
+      }
+      expect(seen.map(p => p.sequence)).toEqual(Array.from({ length: 405 }, (_, i) => i + 1))
+      const next = discussions.postPage({ id: discussion.id, after: 40 })
+      expect(next.posts[0]?.sequence).toBe(41)
+      expect(next.posts.at(-1)?.sequence).toBe(80)
+      const matches = discussions.postPage({ id: discussion.id, query: '100%', limit: 10 })
+      expect(matches.posts).toHaveLength(10)
+      expect(matches.posts.every(p => p.text.includes('100%'))).toBe(true)
+      expect(discussions.postPage({ id: discussion.id, query: 'absent' }).posts).toEqual([])
+      expect(() => discussions.postPage({ id: discussion.id, before: 20, after: 10 })).toThrow()
+      expect(() => discussions.postPage({ id: discussion.id, limit: 10000 })).toThrow()
+      // The full API used by model context remains complete.
+      expect(discussions.posts(discussion.id)).toHaveLength(405)
+    } finally { db.close() }
+  })
+
   async function addProvider(): Promise<string> {
     const credentials = new CredentialStore(path.join(root, 'credentials.json'))
     await credentials.load()
