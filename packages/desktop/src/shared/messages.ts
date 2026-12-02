@@ -14150,7 +14150,7 @@ export const MESSAGES = {
   "BackendLocation.problemPty": {"zh": "「{distro}」的系统库太旧。", "en": "The system libraries in {distro} are too old."},
   "BackendLocation.problemPtyFix": {"zh": "后端的终端组件按 Ubuntu 20.04 编译，需要同样新或更新的系统库。换一个新些的发行版，或升级这个。", "en": "The backend's terminal component is built for Ubuntu 20.04 and later system libraries. Use a newer distro, or upgrade this one."},
   "BackendLocation.problemPtyLoad": {"zh": "「{distro}」里的后端没能加载终端组件。", "en": "The backend in {distro} could not load its terminal component."},
-  "BackendLocation.problemPtyLoadFix": {"zh":"请检查应用安装包及终端组件是否完整，保留下面的报错以便排查。","en":"Check that the application package and terminal components are complete. Keep the error below for diagnosis."},
+  "BackendLocation.problemPtyLoadFix": {"zh":"多半是 Antumi 安装包的问题，与这台机器无关。更新 Antumi 后再试；还不行，请保留下面的报错以便排查。","en":"This is most likely a problem with Antumi's package, not this machine. Update Antumi and try again; if it persists, keep the error below for diagnosis."},
   "BackendLocation.problemStart": {"zh": "「{distro}」里的后端没能启动。", "en": "The backend in {distro} did not start."},
   "BackendLocation.problemStartFix": {"zh": "完整日志在发行版里的 {log}。", "en": "The full log is in {log} inside the distro."},
   "BackendLocation.chooseDescriptionSsh": {"zh": "远程服务器需要运行 Linux、装好要用的 Agent，并支持 SSH 免密码登录。没有 Node 24 时，Antumi 会自动安装。", "en": "The server must run Linux, have the Agents you use installed, and allow SSH login without a password prompt. Antumi installs Node 24 there if needed."},
